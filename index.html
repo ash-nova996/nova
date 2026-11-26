@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova</title>
+<meta name="description" content="Nova : dictée vocale, traduction et conversation interprétée dans 197 langues.">
+<meta name="theme-color" content="#15171a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Nova — appli installable.
+   VOICE: un outil de travail net, rapide, rassurant — un dictaphone de reporter devenu appli.
+   IDEA: le bloc-notes de sténographe : feuilles lignées, gros bouton « enregistrer », onglets comme des intercalaires.
+   PICTURE: la feuille de l'onglet actif et son bouton micro ; la conversation en bulles face à face.
+   COLOUR and TYPE: blanc franc, encre noire, rouge d'enregistrement, bleu signal ; Space Grotesk + Atkinson Hyperlegible.
+   LAYOUT: une colonne centrée, barre d'onglets en bas sur téléphone, en haut sur grand écran. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111214);--ink:light-dark(#15171a,#ecebe7);--mute:light-dark(#5d636b,#a3a7ad);
+--paper:light-dark(#f5f6f8,#1b1d21);--line:light-dark(#dfe3e8,#2c3036);--rule:light-dark(#e8ecf1,#23262b);
+--rec:#e0322b;--blue:light-dark(#1f52e0,#7aa2ff);--onblue:light-dark(#fff,#0b1020);--chip:light-dark(#eef2ff,#1e2537);
+--ok:light-dark(#127a3e,#5fd08f);--warn:light-dark(#a15c00,#f0b45a);--fs:18px;--lh:32px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+h1{font-size:20px}h2{font-size:clamp(26px,5vw,34px)}h3{font-size:18px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(4vw,14px);border-bottom:1px solid var(--line)}
+.top .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--rec);margin-inline-end:8px}
+.live{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--rec);font-weight:700}
+.live[hidden]{display:none}.live button{font-size:13px;min-height:34px;padding:4px 12px}
+main{max-width:860px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 120px}
+.view[hidden]{display:none}
+.vh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:6px 14px;margin-bottom:14px}
+.vh p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.langs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-bottom:12px}
+.langs.one{grid-template-columns:minmax(0,1fr) auto}
+.lbtn{display:flex;flex-direction:column;align-items:flex-start;width:100%;min-height:56px;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:inherit;font:inherit;text-align:start;cursor:pointer}
+.lbtn small{font-size:13px;color:var(--mute)}.lbtn b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.swap{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:inherit;font-size:18px;cursor:pointer}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:8px 14px;border-radius:999px;cursor:pointer;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.seg button:disabled{opacity:.4;cursor:not-allowed}
+.sheet{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+textarea{display:block;width:100%;resize:vertical;border:0;outline:0;padding:20px 22px 10px;background:repeating-linear-gradient(transparent 0 calc(var(--lh) - 1px),var(--rule) calc(var(--lh) - 1px) var(--lh)) 0 19px/100% var(--lh) local;color:var(--ink);font:var(--fs)/var(--lh) "Atkinson Hyperlegible",system-ui,sans-serif}
+#ta{min-height:clamp(240px,40vh,460px)}#trIn{min-height:150px}
+textarea::placeholder{color:var(--mute)}
+.partial{min-height:42px;padding:10px 22px;border-top:1px dashed var(--line);color:var(--mute);font-style:italic}
+.partial:empty::before{content:attr(data-empty);opacity:.75}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:8px 22px 12px;font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;margin:20px 0 14px}
+.deck .l,.deck .r{display:flex;gap:8px;flex-wrap:wrap}.deck .r{justify-content:flex-end}
+.mic{position:relative;width:88px;height:88px;border-radius:50%;border:0;background:var(--rec);color:#fff;cursor:pointer;box-shadow:0 10px 26px -10px rgba(224,50,43,.7),inset 0 -6px 0 rgba(0,0,0,.18);flex:none}
+.mic.sm{width:52px;height:52px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}.mic svg{width:40%;height:40%}
+.mic::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:3px solid var(--rec);opacity:0}
+.mic.on{background:var(--ink);color:var(--bg)}.mic.on::after{animation:pulse 1.4s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.25);opacity:0}}
+@media (prefers-reduced-motion:reduce){.mic.on::after{animation:none;opacity:.8}}
+.mic:disabled{background:var(--line);box-shadow:none;cursor:not-allowed}
+.btn{min-height:44px;padding:9px 15px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:var(--onblue)}
+.btn.danger{border-color:var(--rec);color:var(--rec)}.btn.danger.arm{background:var(--rec);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.panel{border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin-top:16px}
+.panel[hidden]{display:none}
+.out{white-space:pre-wrap;font-size:var(--fs);margin:10px 0;min-height:30px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+.empty{color:var(--mute);padding:18px 0}
+.list{list-style:none;padding:0;margin:10px 0 0}
+.list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.list .t{cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:start;padding:0;min-height:44px}
+.list .t small{display:block;color:var(--mute);font-size:13px}.list .t span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.list .acts .btn{min-height:40px;padding:6px 11px;font-size:14px}
+.search{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+/* conversation */
+.cv{display:flex;flex-direction:column;gap:10px;min-height:280px;max-height:52vh;overflow:auto;padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:18px}
+.msg{max-width:86%;padding:10px 14px;border-radius:16px;background:var(--bg);border:1px solid var(--line)}
+.msg.B{align-self:flex-end;background:var(--chip)}.msg .o{font-size:14px;color:var(--mute)}.msg .tr{font-size:calc(var(--fs) + 1px);font-weight:700;margin-top:2px}
+.msg .who{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:10px;align-items:center}
+.msg .who button{border:0;background:none;color:var(--blue);font:inherit;font-size:13px;cursor:pointer;min-height:32px;padding:0}
+.msg.live{border-style:dashed;color:var(--mute);font-style:italic}
+.cvbar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.talk{display:flex;align-items:center;gap:12px;min-height:76px;padding:12px 14px;border-radius:18px;border:2px solid var(--blue);background:var(--bg);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.talk.B{border-color:var(--ink)}.talk .ic{width:46px;height:46px;border-radius:50%;background:var(--blue);color:var(--onblue);display:grid;place-items:center;flex:none}
+.talk.B .ic{background:var(--ink);color:var(--bg)}.talk.on .ic{background:var(--rec);color:#fff}.talk.on{border-color:var(--rec)}
+.talk small{display:block;font-size:13px;color:var(--mute)}.talk b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.talk svg{width:22px;height:22px}
+/* réglages */
+.set{border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:14px}
+.set h3{margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:10px 0;border-top:1px solid var(--rule)}
+.row:first-of-type{border-top:0}.row .lab{flex:1 1 200px}.row .lab small{display:block;color:var(--mute);font-size:13px}
+.sw{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}.sw input{width:20px;height:20px;accent-color:var(--blue)}
+.pill{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.pill.ok{color:var(--ok)}.pill.no{color:var(--rec)}.pill.wait{color:var(--mute)}.pill.warn{color:var(--warn)}
+input[type=range]{width:180px;accent-color:var(--blue)}
+details{border-top:1px solid var(--rule);padding:4px 0}details:first-of-type{border-top:0}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+.legal p,.legal li{font-size:15px;color:var(--ink)}.legal ul{padding-inline-start:20px;margin:6px 0}
+.note{font-size:13px;color:var(--warn);margin:4px 0 10px}
+/* onglets */
+.tabs{position:fixed;inset-inline:0;bottom:0;z-index:6;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;min-height:56px;border-radius:12px;color:var(--mute);text-decoration:none;font-size:13px;line-height:1.15;text-align:center}
+.tabs a svg{width:24px;height:24px}.tabs a[aria-current=page]{color:var(--ink);background:var(--paper);font-weight:700}
+.tabs a[aria-current=page] svg{color:var(--rec)}
+@media(min-width:900px){.tabs{position:sticky;top:0;bottom:auto;max-width:860px;margin:0 auto;border:0;border-bottom:1px solid var(--line);padding:6px max(4vw,14px)}
+ .tabs a{flex-direction:row;justify-content:center;gap:8px;min-height:48px;font-size:15px}main{padding-bottom:60px}}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:13}.ov[hidden]{display:none}
+.pick{background:var(--bg);width:min(560px,100%);max-height:86vh;display:flex;flex-direction:column;border-radius:20px 20px 0 0;padding:16px}
+@media(min-width:700px){.ov{align-items:center}.pick{border-radius:20px}}
+.pick .search{margin:10px 0}.plist{overflow:auto;flex:1}
+.plist button{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:8px 10px;border:0;border-bottom:1px solid var(--rule);background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.plist button span:last-child{color:var(--mute);text-align:end}.plist button[aria-selected=true]{background:var(--chip);font-weight:700}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:14;max-width:92vw}
+.toast[hidden]{display:none}
+@media(max-width:600px){.deck{grid-template-columns:1fr;justify-items:center}.deck .l,.deck .r{justify-content:center}.deck .mic{order:-1}
+ textarea{padding:16px}.partial,.meta{padding-inline:16px}.cvbar{grid-template-columns:1fr}.top h1{font-size:18px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1><span class="dot" aria-hidden="true"></span><span>Nova</span></h1>
+  <div class="live" id="live" hidden><span id="liveT"></span><button class="btn" id="liveStop" data-i="stop">Arrêter</button></div>
+  <span class="pill no" id="offline" data-i="offline" hidden>Hors ligne</span>
+</header>
+<nav class="tabs" id="tabs" aria-label="Onglets">
+  <a href="#dictee" data-v="dictee"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span data-i="tDict">Dictée</span></a>
+  <a href="#traduction" data-v="traduction"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h9M8.5 3v2M6 5c0 4 3 7 6 8M11 5c0 4-3 7-7 8M13 21l4-9 4 9M14.5 18h5"/></svg><span data-i="tTr">Traduction</span></a>
+  <a href="#conversation" data-v="conversation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 5h11v8H8l-3 3v-3H3zM14 9h7v8h-2v3l-3-3h-5v-2"/></svg><span data-i="tConv">Conversation</span></a>
+  <a href="#notes" data-v="notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg><span data-i="tNotes">Notes</span></a>
+  <a href="#reglages" data-v="reglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span data-i="tSet">Réglages</span></a>
+</nav>
+<main>
+<section class="view" id="v-dictee">
+  <div class="vh"><div><h2 data-i="dT">Saisie vocale</h2><p data-i="dP">Parlez, le texte s’écrit. Dites « virgule » ou « à la ligne » pour ponctuer.</p></div></div>
+  <div class="langs one"><button class="lbtn" id="srcB"><small data-i="iSpeak">Je parle</small><b id="srcN"></b></button><span></span></div>
+  <div class="sheet">
+    <textarea id="ta" data-ip="taPh" placeholder="Appuyez sur le micro et commencez à parler… ou tapez/collez du texte ici." aria-label="Transcription"></textarea>
+    <div class="partial" id="part" aria-live="polite" data-empty="…"></div>
+    <div class="meta"><span id="cnt"></span><span data-i="autoSaved">Brouillon enregistré sur cet appareil</span></div>
+  </div>
+  <div class="deck">
+    <div class="l"><button class="btn" id="undo" data-i="undo">Annuler</button><button class="btn" id="clear" data-i="clear">Effacer</button></div>
+    <button class="mic" id="mic" aria-label="Micro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></button>
+    <div class="r"><button class="btn" id="copy" data-i="copy">Copier</button><button class="btn" id="share" data-i="share" hidden>Partager</button></div>
+  </div>
+  <section class="panel" id="micHelp" hidden>
+    <h3 data-i="mhT">Le micro ne peut pas démarrer</h3>
+    <p data-i="mh1">Vérifiez que Nova a le droit d’utiliser le micro : dans Chrome, touchez le cadenas à gauche de l’adresse, puis Autorisations, puis Micro.</p>
+    <p data-i="mh2">La reconnaissance vocale demande Chrome ou Edge et une connexion internet. Sinon, touchez la feuille et utilisez le micro de votre clavier.</p>
+  </section>
+  <div class="tools">
+    <button class="btn pri" id="aClean" data-i="clean">Nettoyer le texte</button>
+    <button class="btn" id="toTr" data-i="toTr">Traduire ce texte</button>
+    <button class="btn" id="saveN" data-i="saveNote">Enregistrer la note</button>
+    <button class="btn" id="dl" data-i="dlTxt">Télécharger .txt</button>
+    <button class="btn" id="aSpeak" data-i="listen">Écouter</button>
+  </div>
+  <p class="hint" data-i="cleanHint">« Nettoyer » retire les hésitations (euh, hum), les mots répétés et ajoute les majuscules.</p>
+</section>
+
+<section class="view" id="v-traduction" hidden>
+  <div class="vh"><div><h2 data-i="trT">Traduction</h2><p data-i="trP">Tapez, collez ou dictez un texte, puis traduisez-le.</p></div></div>
+  <div class="langs">
+    <button class="lbtn" id="trSrcB"><small data-i="from">De</small><b id="trSrcN"></b></button>
+    <button class="swap" id="trSwap" aria-label="Inverser">⇄</button>
+    <button class="lbtn" id="tgtB"><small data-i="to">Vers</small><b id="tgtN"></b></button>
+  </div>
+  <div class="sheet">
+    <textarea id="trIn" data-ip="trPh" placeholder="Texte à traduire…" aria-label="Texte à traduire"></textarea>
+    <div class="partial" id="trPart" aria-live="polite" data-empty=""></div>
+    <div class="meta"><span id="trCnt"></span><button class="btn" id="trClear" data-i="clear" style="min-height:34px;padding:4px 10px;font-size:13px">Effacer</button></div>
+  </div>
+  <div class="deck">
+    <div class="l"></div>
+    <button class="mic sm" id="trMic" aria-label="Dicter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></button>
+    <div class="r"><button class="btn pri" id="trGo" data-i="translate">Traduire</button></div>
+  </div>
+  <section class="panel" id="trRes" hidden>
+    <h3 id="trResT"></h3><div class="out" id="trOut" aria-live="polite" dir="auto"></div>
+    <div class="tools"><button class="btn" id="trCopy" data-i="copy">Copier</button><button class="btn" id="trSpeak" data-i="listen">Écouter</button><button class="btn" id="trSave" data-i="saveNote">Enregistrer la note</button><button class="btn" id="trUse" data-i="useSrc">Retraduire depuis ce texte</button></div>
+    <p class="hint" data-i="trHint">Traduction automatique par MyMemory. Certaines langues rares ne sont pas prises en charge ; faites relire les textes importants.</p>
+  </section>
+  <section class="panel"><h3 data-i="recent">Traductions récentes</h3><ul class="list" id="trHist"></ul><p class="empty" id="trHistE" data-i="noRecent">Aucune traduction pour l’instant.</p></section>
+</section>
+
+<section class="view" id="v-conversation" hidden>
+  <div class="vh"><div><h2 data-i="cvT">Conversation</h2><p data-i="cvP">Interprète face à face : chacun appuie sur son bouton, parle, puis appuie à nouveau. La traduction s’affiche et peut être lue à voix haute.</p></div>
+    <div class="tools" style="margin:0"><button class="btn" id="cvCopy" data-i="copyAll">Tout copier</button><button class="btn" id="cvClear" data-i="clearConv">Effacer</button></div></div>
+  <div class="cv" id="cv" aria-live="polite"><p class="empty" id="cvE" data-i="cvEmpty">Choisissez les deux langues ci-dessous, puis appuyez sur un bouton pour parler.</p></div>
+  <div class="cvbar">
+    <div><button class="lbtn" id="cvAB" style="margin-bottom:8px"><small data-i="pA">Personne A</small><b id="cvAN"></b></button>
+      <button class="talk" id="cvAT"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span><small data-i="tapTalk">Appuyer pour parler</small><b id="cvATN"></b></span></button></div>
+    <div><button class="lbtn" id="cvBB" style="margin-bottom:8px"><small data-i="pB">Personne B</small><b id="cvBN"></b></button>
+      <button class="talk B" id="cvBT"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span><span><small data-i="tapTalk">Appuyer pour parler</small><b id="cvBTN"></b></span></button></div>
+  </div>
+  <label class="sw" style="margin-top:8px"><input type="checkbox" id="cvRead"><span data-i="autoRead">Lire chaque traduction à voix haute</span></label>
+  <p class="hint" data-i="cvConsent">Prévenez votre interlocuteur que la conversation est transcrite et traduite.</p>
+</section>
+
+<section class="view" id="v-notes" hidden>
+  <div class="vh"><div><h2 data-i="nT">Mes notes</h2><p data-i="nP">Vos dictées et traductions enregistrées, gardées sur cet appareil.</p></div>
+    <div class="tools" style="margin:0"><button class="btn" id="nExport" data-i="exportAll">Tout exporter</button></div></div>
+  <input class="search" id="nQ" type="search" data-ip="searchPh" placeholder="Rechercher dans les notes…" aria-label="Rechercher">
+  <ul class="list" id="nList"></ul>
+  <p class="empty" id="nE" data-i="noNotes">Aucune note. Enregistrez une dictée ou une traduction pour la retrouver ici.</p>
+</section>
+
+<section class="view" id="v-reglages" hidden>
+  <div class="vh"><div><h2 data-i="sT">Réglages</h2><p data-i="sP">Installation, langue, dictée, lecture, autorisations et informations légales.</p></div></div>
+
+  <div class="set" id="instSet"><h3 data-i="sInst">Installer Nova</h3>
+    <div class="row"><div class="lab"><span id="instTxt" data-i="instTxt">Ajoutez Nova à votre écran d’accueil pour l’ouvrir comme une appli, en plein écran.</span><small data-i="instHow">Si le bouton n’apparaît pas : menu ⋮ de Chrome, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</small></div><button class="btn pri" id="instB" data-i="install" hidden>Installer</button><span class="pill ok" id="instOk" data-i="installed" hidden>Installée</span></div></div>
+
+  <div class="set"><h3 data-i="sLang">Langue de l’application</h3>
+    <div class="row"><span class="lab" data-i="sLangL">Interface</span><div class="seg" role="group" id="uiSeg"><button data-u="fr">Français</button><button data-u="en">English</button></div></div></div>
+
+  <div class="set"><h3 data-i="sDict">Dictée</h3>
+    <div class="row"><label class="sw"><input type="checkbox" id="oCmd"><span data-i="oCmd">Commandes vocales de ponctuation</span></label></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="oCap"><span data-i="oCap">Majuscules automatiques</span></label></div>
+    <div class="row"><label class="sw"><input type="checkbox" id="oTime"><span data-i="oTime">Horodater chaque nouvelle ligne</span></label></div></div>
+
+  <div class="set"><h3 data-i="sDisp">Affichage et lecture</h3>
+    <div class="row"><span class="lab" data-i="sFs">Taille du texte</span><div class="seg" role="group" id="fsSeg"><button data-f="s">A</button><button data-f="m" style="font-size:17px">A</button><button data-f="l" style="font-size:20px">A</button></div></div>
+    <div class="row"><span class="lab"><span data-i="sRate">Vitesse de lecture</span> <b id="rateV"></b></span><input type="range" id="rate" min="0.6" max="1.6" step="0.1" aria-label="Vitesse"><button class="btn" id="voTest" data-i="test">Tester</button></div>
+    <p class="hint" data-i="voHint">Les voix sont celles de votre téléphone. Pour une langue sans voix installée, ajoutez-la dans les réglages de synthèse vocale d’Android.</p></div>
+
+  <div class="set"><h3 data-i="sTrs">Traduction</h3>
+    <div class="row"><div class="lab"><span data-i="sMail">E-mail pour MyMemory (facultatif)</span><small data-i="sMailS">Sans e-mail : environ 5 000 caractères traduits par jour. Avec un e-mail valide : environ 50 000.</small></div>
+      <input class="search" id="mail" type="email" autocomplete="email" style="max-width:280px" data-ip="mailPh" placeholder="vous@exemple.com"></div>
+    <div class="row"><span class="lab"><span data-i="sUsed">Utilisé aujourd’hui</span> <b id="usedV"></b></span></div></div>
+
+  <div class="set"><h3 data-i="sPerm">Autorisations et compatibilité</h3>
+    <div class="row"><div class="lab"><span data-i="pMic">Micro</span><small data-i="pMicS">Demandé au premier appui sur le micro.</small></div><span class="pill wait" id="pMic"></span><button class="btn" id="pMicT" data-i="test">Tester</button></div>
+    <div class="row"><div class="lab"><span data-i="pSR">Reconnaissance vocale</span><small data-i="pSRS">Fournie par le navigateur (Chrome, Edge).</small></div><span class="pill wait" id="pSR"></span></div>
+    <div class="row"><div class="lab"><span data-i="pTTS">Lecture à voix haute</span></div><span class="pill wait" id="pTTS"></span></div>
+    <div class="row"><div class="lab"><span data-i="pNet">Connexion internet</span><small data-i="pNetS">Nécessaire pour la dictée et la traduction. Notes et saisie marchent hors ligne.</small></div><span class="pill wait" id="pNet"></span></div>
+    <p class="hint" id="pTest" aria-live="polite"></p>
+    <p class="hint" data-i="pHow">Pour retirer une autorisation : Chrome, cadenas à gauche de l’adresse, Autorisations.</p></div>
+
+  <div class="set"><h3 data-i="sData">Mes données</h3>
+    <div class="row"><div class="lab"><span data-i="dLocal">Stockées uniquement sur cet appareil</span><small id="dStat"></small></div>
+      <button class="btn" id="dExp" data-i="dExport">Exporter (.json)</button><button class="btn danger" id="dDel" data-i="dDelete">Tout effacer</button></div></div>
+
+  <div class="set legal"><h3 data-i="sLegal">Conditions et confidentialité</h3>
+    <p class="note" data-i="legalNote">Modèle rédigé pour cette appli : faites-le valider par un juriste avant toute publication.</p>
+    <details><summary data-i="cguT">Conditions d’utilisation</summary>
+      <p data-i="cgu1">1. Objet. Nova est un outil de saisie vocale, de traduction et de conversation interprétée. Il s’utilise sans compte.</p>
+      <p data-i="cgu2">2. Accès. La dictée demande un navigateur compatible, votre accord pour le micro et une connexion internet. Sans ces conditions, vous pouvez toujours taper ou coller du texte.</p>
+      <p data-i="cgu3">3. Vos contenus. Vous restez propriétaire de ce que vous dictez et traduisez, et vous en êtes responsable. N’enregistrez pas les propos d’une personne sans l’en avoir informée.</p>
+      <p data-i="cgu4">4. Exactitude. La reconnaissance vocale et la traduction automatiques peuvent se tromper. Ne vous y fiez pas seules pour un usage médical, juridique, administratif ou de sécurité ; faites relire les textes importants.</p>
+      <p data-i="cgu5">5. Usage acceptable. Il est interdit d’utiliser l’appli pour des activités illégales, du harcèlement ou pour enregistrer quelqu’un à son insu.</p>
+      <p data-i="cgu6">6. Services tiers. La traduction dépend de MyMemory et la reconnaissance vocale du navigateur ; leurs limites et conditions s’appliquent.</p>
+      <p data-i="cgu7">7. Disponibilité et responsabilité. L’appli est fournie telle quelle, sans garantie. Dans les limites permises par la loi, l’éditeur n’est pas responsable des dommages liés à une erreur de transcription ou de traduction.</p>
+      <p data-i="cgu8">8. Modifications. Ces conditions peuvent changer ; la date de version figure dans « À propos ».</p></details>
+    <details><summary data-i="privT">Confidentialité</summary>
+      <p data-i="priv1">Sur votre appareil : brouillons, notes, historique, conversation et réglages sont gardés dans le navigateur. Nova n’a pas de serveur à elle. Vous pouvez tout effacer dans « Mes données ».</p>
+      <p data-i="priv2">Dictée : Chrome et Edge envoient l’audio aux serveurs de reconnaissance de leur éditeur (Google, Microsoft) pour le transformer en texte.</p>
+      <p data-i="priv3">Traduction et conversation : le texte à traduire est envoyé au service MyMemory (Translated). Si vous indiquez un e-mail, il lui est transmis pour augmenter votre quota.</p>
+      <p data-i="priv4">Lecture à voix haute : faite par les voix de votre téléphone.</p>
+      <p data-i="priv5">Nova n’affiche pas de publicité et n’ajoute aucun traceur. Les polices de caractères sont chargées depuis Google Fonts.</p></details>
+    <details><summary data-i="helpT">Aide et commandes vocales</summary>
+      <p data-i="help1">Français : « virgule », « point », « point d’interrogation », « point d’exclamation », « deux points », « point-virgule », « points de suspension », « à la ligne », « nouveau paragraphe », « ouvrir / fermer les guillemets », « ouvrir / fermer la parenthèse ».</p>
+      <p data-i="help2">Aussi en anglais, espagnol, portugais et allemand (par exemple « comma », « new line »).</p>
+      <p data-i="help3">Raccourcis clavier : Ctrl + M pour le micro, Ctrl + Entrée pour traduire.</p>
+      <p data-i="help4">Si une langue n’est pas reconnue à la dictée, le navigateur ne la prend pas en charge : utilisez le micro du clavier.</p></details>
+    <details><summary data-i="aboutT">À propos</summary><p data-i="about1">Nova · version 3.0 (appli installable) · 26 novembre 2026 · 197 langues.</p></details>
+  </div>
+</section>
+</main>
+
+<div class="ov" id="ov" hidden>
+  <div class="pick" role="dialog" aria-modal="true" aria-labelledby="pT">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 id="pT"></h3><button class="btn" id="pX" data-i="close">Fermer</button></div>
+    <input class="search" id="pQ" type="search" data-ip="pickPh" placeholder="Rechercher : peul, wolof, 日本語, swahili…" autocomplete="off">
+    <div class="plist" id="pL" role="listbox"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script>
+{
+const RAW=`af|Afrikaans|Afrikaans;sq|Albanais|Shqip;de-DE|Allemand|Deutsch;de-CH|Allemand (Suisse)|Schweizerdeutsch;am|Amharique|አማርኛ;en-US|Anglais (États-Unis)|English (US);en-GB|Anglais (Royaume-Uni)|English (UK);en-NG|Anglais (Nigeria)|English (Nigeria);ar-SA|Arabe (standard)|العربية;ar-EG|Arabe (Égypte)|مصري;ar-MA|Arabe (Maroc, darija)|الدارجة;hy|Arménien|Հայերեն;as|Assamais|অসমীয়া;ast|Asturien|Asturianu;ay|Aymara|Aymar aru;az|Azéri|Azərbaycan;ba|Bachkir|Башҡорт;bal|Baloutche|بلوچی;bm|Bambara|Bamanankan;eu|Basque|Euskara;bem|Bemba|Ichibemba;bn|Bengali|বাংলা;bho|Bhojpuri|भोजपुरी;be|Biélorusse|Беларуская;my|Birman|မြန်မာ;bs|Bosnien|Bosanski;br|Breton|Brezhoneg;bg|Bulgare|Български;ks|Cachemiri|کٲشُر;yue|Cantonais|粵語;ca|Catalan|Català;ceb|Cebuano|Cebuano;chr|Cherokee|ᏣᎳᎩ;ny|Chichewa|Chichewa;zh-CN|Chinois (simplifié)|普通话;zh-TW|Chinois (traditionnel)|國語;si|Cingalais|සිංහල;ko|Coréen|한국어;co|Corse|Corsu;ht|Créole haïtien|Kreyòl ayisyen;mfe|Créole mauricien|Kreol morisien;hr|Croate|Hrvatski;da|Danois|Dansk;dyu|Dioula|Jula;dv|Divehi|ދިވެހި;dz|Dzongkha|རྫོང་ཁ;es-ES|Espagnol (Espagne)|Español;es-MX|Espagnol (Mexique)|Español (México);es-US|Espagnol (Amérique latine)|Español (Latinoamérica);eo|Espéranto|Esperanto;et|Estonien|Eesti;ee|Éwé|Eʋegbe;fo|Féroïen|Føroyskt;fj|Fidjien|Vosa Vakaviti;fil|Filipino|Filipino;fi|Finnois|Suomi;fon|Fon|Fɔngbe;fr-FR|Français (France)|Français;fr-CA|Français (Canada)|Français (Canada);fr-SN|Français (Afrique)|Français (Afrique);fy|Frison|Frysk;gd|Gaélique écossais|Gàidhlig;gl|Galicien|Galego;cy|Gallois|Cymraeg;ka|Géorgien|ქართული;el|Grec|Ελληνικά;kl|Groenlandais|Kalaallisut;gn|Guarani|Avañe'ẽ;gu|Gujarati|ગુજરાતી;ha|Haoussa|Hausa;haw|Hawaïen|ʻŌlelo Hawaiʻi;he|Hébreu|עברית;hi|Hindi|हिन्दी;hmn|Hmong|Hmoob;hu|Hongrois|Magyar;sah|Iakoute|Саха;ig|Igbo|Igbo;ilo|Ilocano|Ilokano;id|Indonésien|Bahasa Indonesia;iu|Inuktitut|ᐃᓄᒃᑎᑐᑦ;ga|Irlandais|Gaeilge;is|Islandais|Íslenska;it|Italien|Italiano;ja|Japonais|日本語;jv|Javanais|Basa Jawa;kab|Kabyle|Taqbaylit;kr|Kanouri|Kanuri;kn|Kannada|ಕನ್ನಡ;kk|Kazakh|Қазақ;km|Khmer|ខ្មែរ;kg|Kikongo|Kikongo;ki|Kikuyu|Gĩkũyũ;rn|Kirundi|Ikirundi;rw|Kinyarwanda|Ikinyarwanda;ky|Kirghize|Кыргызча;kok|Konkani|कोंकणी;kpe|Kpellé|Kpɛlɛɛ;kri|Krio|Krio;ku|Kurde (kurmandji)|Kurdî;ckb|Kurde (sorani)|کوردی;lo|Lao|ລາວ;la|Latin|Latina;lv|Letton|Latviešu;ln|Lingala|Lingála;lt|Lituanien|Lietuvių;lg|Luganda|Luganda;luo|Luo|Dholuo;lb|Luxembourgeois|Lëtzebuergesch;mk|Macédonien|Македонски;mai|Maïthili|मैथिली;ms|Malais|Bahasa Melayu;ml|Malayalam|മലയാളം;mg|Malgache|Malagasy;emk|Malinké / Maninka|Maninkakan;mt|Maltais|Malti;mni|Manipuri|ꯃꯤꯇꯩꯂꯣꯟ;mi|Maori|Te Reo Māori;mr|Marathi|मराठी;men|Mendé|Mɛnde;lus|Mizo|Mizo ṭawng;mn|Mongol|Монгол;mos|Mooré|Mooré;nv|Navajo|Diné bizaad;nl|Néerlandais|Nederlands;ne|Népalais|नेपाली;nb|Norvégien (bokmål)|Norsk bokmål;nn|Norvégien (nynorsk)|Nynorsk;oc|Occitan|Occitan;or|Odia|ଓଡ଼ିଆ;om|Oromo|Afaan Oromoo;os|Ossète|Ирон;ug|Ouïghour|ئۇيغۇرچە;ur|Ourdou|اردو;uz|Ouzbek|Oʻzbek;ps|Pachto|پښتو;pap|Papiamento|Papiamentu;pa|Pendjabi|ਪੰਜਾਬੀ;fa|Persan|فارسی;ff|Peul / Pular|Pulaar;pl|Polonais|Polski;pt-BR|Portugais (Brésil)|Português (Brasil);pt-PT|Portugais (Portugal)|Português;qu|Quechua|Runasimi;rm|Romanche|Rumantsch;ro|Roumain|Română;ru|Russe|Русский;se|Sami du Nord|Davvisámegiella;sm|Samoan|Gagana Samoa;sg|Sango|Sängö;sa|Sanskrit|संस्कृतम्;sat|Santali|ᱥᱟᱱᱛᱟᱲᱤ;sc|Sarde|Sardu;nso|Sepedi|Sepedi;sr|Serbe|Српски;st|Sesotho|Sesotho;sn|Shona|ChiShona;scn|Sicilien|Sicilianu;sd|Sindhi|سنڌي;sk|Slovaque|Slovenčina;sl|Slovène|Slovenščina;so|Somali|Soomaali;snk|Soninké|Sooninkanxanne;sus|Soussou|Sosoxui;su|Soundanais|Basa Sunda;sv|Suédois|Svenska;sw|Swahili|Kiswahili;ss|Swati|siSwati;tg|Tadjik|Тоҷикӣ;ty|Tahitien|Reo Tahiti;tzm|Tamazight|ⵜⴰⵎⴰⵣⵉⵖⵜ;ta|Tamoul|தமிழ்;tt|Tatar|Татар;cs|Tchèque|Čeština;ce|Tchétchène|Нохчийн;cv|Tchouvache|Чӑваш;te|Télougou|తెలుగు;tem|Temne|Themne;th|Thaï|ไทย;bo|Tibétain|བོད་སྐད;ti|Tigrigna|ትግርኛ;tpi|Tok Pisin|Tok Pisin;to|Tongien|Lea faka-Tonga;ts|Tsonga|Xitsonga;lua|Tshiluba|Tshiluba;tn|Tswana|Setswana;tr|Turc|Türkçe;tk|Turkmène|Türkmen;ak|Twi (akan)|Twi;uk|Ukrainien|Українська;ve|Venda|Tshivenḓa;vi|Vietnamien|Tiếng Việt;wa|Wallon|Walon;wo|Wolof|Wolof;xh|Xhosa|isiXhosa;yi|Yiddish|ייִדיש;yo|Yoruba|Yorùbá;zu|Zoulou|isiZulu`;
+const LANGS=RAW.split(';').map(s=>{const[c,f,n]=s.split('|');return{c,f,n}});
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('nova.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('nova.'+k,JSON.stringify(v))}catch(e){}},
+  keys(){try{return Object.keys(localStorage).filter(k=>k.startsWith('nova.'))}catch(e){return[]}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEF={cmd:true,cap:true,time:false,fs:'m',rate:1,autoRead:false,email:'',ui:(navigator.language||'fr').startsWith('fr')?'fr':'en'};
+const cfg=Object.assign({},DEF,store.get('cfg',{}));const saveCfg=()=>store.set('cfg',cfg);
+const st={src:store.get('src','fr-FR'),trSrc:store.get('trSrc','auto'),tgt:store.get('tgt','en-US'),cvA:store.get('cvA','fr-FR'),cvB:store.get('cvB','en-US')};
+const setSt=(k,v)=>{st[k]=v;store.set(k,v)};
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,SYN=window.speechSynthesis||null;
+let micState='?';
+
+/* ---------- textes ---------- */
+const FRJS={auto:'Détection automatique',listening:'Écoute',copied:'Copié.',copyFail:'Copie refusée : sélectionnez le texte et copiez-le.',nothing:'Rien à copier.',
+noteSaved:'Note enregistrée sur cet appareil.',nothingSave:'Rien à enregistrer.',cleared:'Texte effacé. « Annuler » le récupère.',noUndo:'Rien à annuler.',cleaned:'Texte nettoyé. « Annuler » pour revenir.',
+needText:'Dictez ou tapez d’abord un texte.',translating:'Traduction…',translation:'Traduction · {l}',
+srLang:'{l} n’est pas reconnu par la dictée du navigateur. Utilisez le micro du clavier.',noNet:'Pas de connexion internet.',micFail:'La dictée n’a pas pu démarrer.',
+words:'{w} mots · {c} caractères',langSpoken:'Langue parlée',langFrom:'Traduire depuis',langTo:'Traduire vers',langA:'Langue de la personne A',langB:'Langue de la personne B',noLang:'Aucune langue trouvée.',
+copyBtn:'Copier',del:'Supprimer',translateIt:'Traduire',listen:'Écouter',talking:'Je parle… appuyer pour terminer',
+ok:'Disponible',denied:'Refusé',granted:'Autorisé',unavail:'Non pris en charge',online:'En ligne',offline:'Hors ligne',ask:'Sera demandé',
+micTest:'Parlez quelques secondes…',micHeard:'Entendu : « {t} »',micNone:'Rien entendu.',ttsSample:'Bonjour ! Voici la voix de lecture de Nova.',
+noVoice:'Aucune voix installée pour cette langue sur ce téléphone.',
+trQuota:'Limite gratuite de traduction atteinte pour aujourd’hui. Ajoutez un e-mail dans Réglages pour l’augmenter.',trLang:'Cette paire de langues n’est pas prise en charge par MyMemory.',trFail:'La traduction a échoué : {e}',
+dStat:'{n} notes · {h} traductions · {m} messages',confirmDel:'Confirmer l’effacement',allDeleted:'Toutes les données ont été effacées.',fileOk:'Fichier enregistré.',
+usedV:'{n} caractères',installed:'Nova est installée.',shareFail:'Partage indisponible.'};
+const EN={
+'h.stop':'Stop','h.offline':'Offline','h.tDict':'Dictation','h.tTr':'Translate','h.tConv':'Conversation','h.tNotes':'Notes','h.tSet':'Settings',
+'h.dT':'Voice typing','h.dP':'Speak and the text appears. Say “comma” or “new line” to punctuate.','h.iSpeak':'I speak','h.autoSaved':'Draft saved on this device',
+'h.undo':'Undo','h.clear':'Clear','h.copy':'Copy','h.share':'Share','h.mhT':'The microphone can’t start',
+'h.mh1':'Check that Nova may use the microphone: in Chrome, tap the lock left of the address, then Permissions, then Microphone.',
+'h.mh2':'Speech recognition needs Chrome or Edge and an internet connection. Otherwise, tap the sheet and use your keyboard’s microphone.',
+'h.clean':'Clean up text','h.toTr':'Translate this text','h.saveNote':'Save note','h.dlTxt':'Download .txt','h.listen':'Listen',
+'h.cleanHint':'“Clean up” removes hesitations (um, uh), repeated words and adds capitals.',
+'h.trT':'Translation','h.trP':'Type, paste or dictate a text, then translate it.','h.from':'From','h.to':'To','h.translate':'Translate','h.useSrc':'Translate from this text',
+'h.trHint':'Machine translation by MyMemory. Some rare languages are not supported; have important texts reviewed.','h.recent':'Recent translations','h.noRecent':'No translations yet.',
+'h.cvT':'Conversation','h.cvP':'Face-to-face interpreter: each person taps their button, speaks, then taps again. The translation appears and can be read aloud.',
+'h.copyAll':'Copy all','h.clearConv':'Clear','h.cvEmpty':'Choose both languages below, then tap a button to speak.','h.pA':'Person A','h.pB':'Person B','h.tapTalk':'Tap to speak',
+'h.autoRead':'Read each translation aloud','h.cvConsent':'Tell the other person that the conversation is transcribed and translated.',
+'h.nT':'My notes','h.nP':'Your saved dictations and translations, kept on this device.','h.exportAll':'Export all','h.noNotes':'No notes. Save a dictation or translation to find it here.',
+'h.sT':'Settings','h.sP':'Install, language, dictation, reading, permissions and legal information.','h.sInst':'Install Nova',
+'h.instTxt':'Add Nova to your home screen to open it like an app, full screen.','h.instHow':'If the button doesn’t show: Chrome ⋮ menu, then “Install app” or “Add to home screen”.',
+'h.install':'Install','h.installed':'Installed','h.sLang':'App language','h.sLangL':'Interface','h.sDict':'Dictation','h.oCmd':'Voice punctuation commands','h.oCap':'Automatic capitals','h.oTime':'Timestamp each new line',
+'h.sDisp':'Display and reading','h.sFs':'Text size','h.sRate':'Reading speed','h.test':'Test','h.voHint':'Voices come from your phone. For a language without a voice, add it in Android’s text-to-speech settings.',
+'h.sTrs':'Translation','h.sMail':'Email for MyMemory (optional)','h.sMailS':'Without email: about 5,000 characters a day. With a valid email: about 50,000.','h.sUsed':'Used today',
+'h.sPerm':'Permissions and compatibility','h.pMic':'Microphone','h.pMicS':'Asked the first time you tap the mic.','h.pSR':'Speech recognition','h.pSRS':'Provided by the browser (Chrome, Edge).',
+'h.pTTS':'Read aloud','h.pNet':'Internet connection','h.pNetS':'Needed for dictation and translation. Notes and typing work offline.','h.pHow':'To remove a permission: Chrome, lock left of the address, Permissions.',
+'h.sData':'My data','h.dLocal':'Stored only on this device','h.dExport':'Export (.json)','h.dDelete':'Delete everything','h.sLegal':'Terms and privacy',
+'h.legalNote':'Template written for this app: have it checked by a lawyer before publishing.','h.cguT':'Terms of use',
+'h.cgu1':'1. Purpose. Nova is a voice typing, translation and interpreted conversation tool. No account is needed.',
+'h.cgu2':'2. Access. Dictation needs a compatible browser, your consent for the microphone and an internet connection. Otherwise you can still type or paste text.',
+'h.cgu3':'3. Your content. You own what you dictate and translate, and you are responsible for it. Don’t record someone without telling them.',
+'h.cgu4':'4. Accuracy. Automatic speech recognition and translation can be wrong. Don’t rely on them alone for medical, legal, administrative or safety use; have important texts reviewed.',
+'h.cgu5':'5. Acceptable use. Using the app for illegal activities, harassment or recording someone without their knowledge is forbidden.',
+'h.cgu6':'6. Third-party services. Translation relies on MyMemory and speech recognition on the browser; their limits and terms apply.',
+'h.cgu7':'7. Availability and liability. The app is provided as is, without warranty. To the extent permitted by law, the publisher is not liable for damage caused by a transcription or translation error.',
+'h.cgu8':'8. Changes. These terms may change; the version date is shown in “About”.','h.privT':'Privacy',
+'h.priv1':'On your device: drafts, notes, history, conversation and settings are kept in the browser. Nova has no server of its own. You can delete everything in “My data”.',
+'h.priv2':'Dictation: Chrome and Edge send the audio to their publisher’s recognition servers (Google, Microsoft) to turn it into text.',
+'h.priv3':'Translation and conversation: the text to translate is sent to the MyMemory service (Translated). If you enter an email, it is sent to them to raise your quota.',
+'h.priv4':'Read aloud: done by your phone’s voices.','h.priv5':'Nova shows no ads and adds no trackers. Fonts are loaded from Google Fonts.',
+'h.helpT':'Help and voice commands','h.help1':'French voice commands: « virgule », « point », « à la ligne », « nouveau paragraphe »…',
+'h.help2':'English: “comma”, “period”, “full stop”, “question mark”, “new line”, “new paragraph”. Also Spanish, Portuguese and German.',
+'h.help3':'Keyboard shortcuts: Ctrl + M for the mic, Ctrl + Enter to translate.','h.help4':'If a language isn’t recognised when dictating, the browser doesn’t support it: use your keyboard’s microphone.',
+'h.aboutT':'About','h.about1':'Nova · version 3.0 (installable app) · 26 November 2026 · 197 languages.','h.close':'Close',
+'p.taPh':'Tap the mic and start speaking… or type/paste text here.','p.trPh':'Text to translate…','p.searchPh':'Search notes…','p.mailPh':'you@example.com','p.pickPh':'Search: fula, wolof, 日本語, swahili…',
+'j.auto':'Auto-detect','j.listening':'Listening','j.copied':'Copied.','j.copyFail':'Copy refused: select the text and copy it.','j.nothing':'Nothing to copy.','j.noteSaved':'Note saved on this device.',
+'j.nothingSave':'Nothing to save.','j.cleared':'Text cleared. “Undo” brings it back.','j.noUndo':'Nothing to undo.','j.cleaned':'Text cleaned. “Undo” to go back.','j.needText':'Dictate or type a text first.',
+'j.translating':'Translating…','j.translation':'Translation · {l}','j.srLang':'{l} isn’t supported by the browser’s dictation. Use your keyboard’s microphone.','j.noNet':'No internet connection.',
+'j.micFail':'Dictation couldn’t start.','j.words':'{w} words · {c} characters','j.langSpoken':'Spoken language','j.langFrom':'Translate from','j.langTo':'Translate to','j.langA':'Person A’s language',
+'j.langB':'Person B’s language','j.noLang':'No language found.','j.copyBtn':'Copy','j.del':'Delete','j.translateIt':'Translate','j.listen':'Listen','j.talking':'Speaking… tap to finish',
+'j.ok':'Available','j.denied':'Denied','j.granted':'Allowed','j.unavail':'Not supported','j.online':'Online','j.offline':'Offline','j.ask':'Will be asked','j.micTest':'Speak for a few seconds…',
+'j.micHeard':'Heard: “{t}”','j.micNone':'Nothing heard.','j.ttsSample':'Hello! This is Nova’s reading voice.','j.noVoice':'No voice installed for this language on this phone.',
+'j.trQuota':'Free translation limit reached for today. Add an email in Settings to raise it.','j.trLang':'This language pair isn’t supported by MyMemory.','j.trFail':'Translation failed: {e}',
+'j.dStat':'{n} notes · {h} translations · {m} messages','j.confirmDel':'Confirm deletion','j.allDeleted':'All data has been deleted.','j.fileOk':'File saved.','j.usedV':'{n} characters',
+'j.installed':'Nova is installed.','j.shareFail':'Sharing unavailable.'};
+let DICT={};
+const T=(k,v)=>{let s=DICT['j.'+k]??FRJS[k]??k;if(v)for(const x in v)s=s.split('{'+x+'}').join(v[x]);return s};
+function applyI18n(){DICT=cfg.ui==='en'?EN:{};
+  document.querySelectorAll('[data-i]').forEach(e=>{if(e.dataset.fr==null)e.dataset.fr=e.textContent;e.textContent=DICT['h.'+e.dataset.i]??e.dataset.fr});
+  document.querySelectorAll('[data-ip]').forEach(e=>{if(e.dataset.frp==null)e.dataset.frp=e.placeholder;e.placeholder=DICT['p.'+e.dataset.ip]??e.dataset.frp});
+  document.documentElement.lang=cfg.ui;renderAll()}
+
+/* ---------- utilitaires ---------- */
+const lang=c=>c==='auto'?{c:'auto',f:T('auto'),n:''}:(LANGS.find(l=>l.c===c)||LANGS.find(l=>l.c==='fr-FR'));
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3000)}
+async function copy(t){if(!t)return toast(T('nothing'));try{await navigator.clipboard.writeText(t);toast(T('copied'))}catch(e){toast(T('copyFail'))}}
+function save(name,data,type='text/plain'){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:type+';charset=utf-8'}));a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast(T('fileOk'))}
+const today=()=>new Date().toISOString().slice(0,10);
+function count(ta,el){const s=ta.value.trim(),w=s?s.split(/\s+/).length:0;el.textContent=T('words',{w,c:ta.value.length})}
+function voiceFor(lg){if(!SYN)return null;const v=SYN.getVoices(),c=(lg||'').toLowerCase(),b=c.split('-')[0];
+  return v.find(x=>x.lang.toLowerCase().replace('_','-')===c)||v.find(x=>x.lang.toLowerCase().split(/[-_]/)[0]===b)||null}
+function speak(text,lg){if(!SYN||!text)return;if(listening)micStop();SYN.cancel();
+  const target=lg&&lg!=='auto'?lg:(cfg.ui==='en'?'en-US':'fr-FR'),v=voiceFor(target);
+  if(!v&&SYN.getVoices().length)toast(T('noVoice'));
+  const parts=text.match(/[^.!?…\n]+[.!?…]*\s*|\n+/g)||[text];
+  for(const p of parts){if(!p.trim())continue;const u=new SpeechSynthesisUtterance(p);u.lang=v?v.lang:target;if(v)u.voice=v;u.rate=+cfg.rate;SYN.speak(u)}}
+if(SYN&&SYN.onvoiceschanged!==undefined)SYN.onvoiceschanged=()=>{};
+function setupTa(ta,key,cnt){ta.value=store.get(key,'');ta._u=[];
+  const track=()=>{ta._c=ta.selectionEnd};['keyup','click','select','input'].forEach(e=>ta.addEventListener(e,track));
+  ta._save=()=>{store.set(key,ta.value);count(ta,cnt)};ta.addEventListener('input',ta._save);
+  ta.addEventListener('beforeinput',()=>{if(!ta._b){pushUndo(ta);ta._b=1;setTimeout(()=>ta._b=0,1500)}})}
+function pushUndo(ta){ta._u.push(ta.value);if(ta._u.length>60)ta._u.shift()}
+function setText(ta,v){pushUndo(ta);ta.value=v;ta._c=v.length;ta._save()}
+
+/* ---------- commandes vocales ---------- */
+const CMDS={
+fr:[["nouveau paragraphe","\n\n"],["nouvelle ligne","\n"],["à la ligne","\n"],["point d['’]interrogation","?"],["point d['’]exclamation","!"],["points de suspension","…"],["point[- ]virgule",";"],["deux[- ]points",":"],["ouvrir les guillemets","« "],["fermer les guillemets"," »"],["ouvrir la parenthèse"," ("],["fermer la parenthèse",")"],["virgule",","],["point",". "]],
+en:[["new paragraph","\n\n"],["new line","\n"],["question mark","?"],["exclamation (?:mark|point)","!"],["semicolon",";"],["colon",":"],["comma",","],["full stop",". "],["period",". "]],
+es:[["nuevo párrafo","\n\n"],["nueva línea","\n"],["signo de interrogación","?"],["signo de exclamación","!"],["punto y coma",";"],["dos puntos",":"],["coma",","],["punto",". "]],
+pt:[["novo parágrafo","\n\n"],["nova linha","\n"],["ponto de interrogação","?"],["ponto de exclamação","!"],["ponto e vírgula",";"],["dois pontos",":"],["vírgula",","],["ponto final",". "],["ponto",". "]],
+de:[["neuer Absatz","\n\n"],["neue Zeile","\n"],["Fragezeichen","?"],["Ausrufezeichen","!"],["Semikolon",";"],["Doppelpunkt",":"],["Komma",","],["Punkt",". "]]};
+const baseOf=lg=>(lg==='auto'?(navigator.language||'fr'):lg).split('-')[0];
+function tidy(t,base){t=t.replace(/[ \t]+([,.…)])/g,'$1').replace(/ *\n */g,'\n').replace(/([,.;:!?…])(?=\p{L})/gu,'$1 ');
+  t=base==='fr'?t.replace(/[  ]*([;:!?])/g,' $1'):t.replace(/\s+([;:!?])/g,'$1');
+  if(cfg.cap)t=t.replace(/([.!?…]\s+|\n)(\p{Ll})/gu,(m,a,b)=>a+b.toLocaleUpperCase());return t.replace(/ {2,}/g,' ')}
+function fixText(t,lg){const base=baseOf(lg);if(cfg.cmd&&CMDS[base])for(const[p,r]of CMDS[base])t=t.replace(new RegExp(`\\s*(?<!\\p{L})${p}(?!\\p{L})`,'giu'),r);return tidy(t,base)}
+function insert(ta,raw,lg,stamp){let piece=fixText(raw.trim(),lg);if(!piece.trim())return;pushUndo(ta);
+  const pos=ta._c==null||ta._c>ta.value.length?ta.value.length:ta._c,before=ta.value.slice(0,pos),after=ta.value.slice(pos);
+  if(cfg.cap&&/(^|[.!?…]\s*|\n\s*)$/.test(before))piece=piece.replace(/^\s*\p{Ll}/u,c=>c.toLocaleUpperCase());
+  if(stamp&&cfg.time&&/(^|\n)\s*$/.test(before))piece=`[${new Date().toLocaleTimeString()}] `+piece.trimStart();
+  else if(before&&!/\s$/.test(before)&&!/^[\s,.;:!?…) ]/.test(piece))piece=' '+piece;
+  ta.value=before+piece+after;ta._c=before.length+piece.length;ta.scrollTop=ta.scrollHeight;ta._save()}
+const FILL=/(?<!\p{L})(?:euh+|heu+|hum+|bah|ben|um+|uh+|erm|hmm+|eh+)(?!\p{L})[,]?/giu;
+function clean(t,lg){const base=baseOf(lg);
+  t=t.replace(FILL,'').replace(/(?<!\p{L})(\p{L}+)(\s+\1(?!\p{L}))+/giu,'$1');
+  t=t.split('\n').map(l=>{l=l.trim();if(!l)return l;l=l[0].toLocaleUpperCase()+l.slice(1);if(!/[.!?…:;»)]$/.test(l))l+='.';return l}).join('\n');
+  return tidy(t,base)}
+
+/* ---------- dictée (reconnaissance du navigateur) ---------- */
+let sess=null,listening=false,want=false,rec=null,t0=0,tick=null;
+function setListening(on){listening=on;clearInterval(tick);document.querySelectorAll('.mic,.talk').forEach(b=>b.classList.remove('on'));
+  if(on&&sess){sess.btn.classList.add('on');t0=Date.now();const f=()=>{const s=Math.floor((Date.now()-t0)/1000);
+      $('liveT').textContent=`● ${T('listening')} ${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')} · ${lang(sess.lang).f}`};f();tick=setInterval(f,1000);$('live').hidden=false;sess.on&&sess.on()}
+  else{$('live').hidden=true;const s=sess;if(s){s.partial('');sess=null;s.end&&setTimeout(()=>s.end(),250)}}}
+function micHelp(){$('micHelp').hidden=false;if(location.hash&&location.hash!=='#dictee')location.hash='dictee';setTimeout(()=>$('micHelp').scrollIntoView({behavior:'smooth',block:'center'}),60)}
+function micToggle(s){if(listening){const same=sess&&sess.id===s.id;micStop();if(same)return;return}
+  if(!SR)return micHelp();if(!navigator.onLine)return toast(T('noNet'));
+  sess=s;want=true;
+  try{rec=new SR();rec.lang=s.lang==='auto'?(navigator.language||'fr-FR'):s.lang;rec.continuous=true;rec.interimResults=true;
+    rec.onstart=()=>{micState='granted';renderPerms()};
+    rec.onresult=ev=>{let it='';for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)sess&&sess.final(r[0].transcript);else it+=r[0].transcript}sess&&sess.partial(it)};
+    rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){want=false;micState='denied';renderPerms();micHelp()}
+      else if(ev.error==='language-not-supported'){want=false;toast(T('srLang',{l:lang(s.lang).f}))}else if(ev.error==='network'){want=false;toast(T('noNet'))}};
+    rec.onend=()=>{if(want){try{rec.start()}catch(_){want=false;setListening(false)}}else setListening(false)};
+    rec.start();setListening(true)}catch(_){want=false;sess=null;toast(T('micFail'))}}
+function micStop(){want=false;if(rec)try{rec.stop()}catch(_){}setListening(false)}
+$('liveStop').onclick=micStop;
+
+/* ---------- traduction (MyMemory) ---------- */
+const enc=new TextEncoder(),blen=s=>enc.encode(s).length;
+function chunks(text){const out=[];for(const para of text.split(/\n{2,}/)){const segs=[],sent=para.match(/[^.!?…]+[.!?…]*\s*/g)||[para];let cur='';
+    for(let s of sent){while(blen(s)>450){let cut=s.slice(0,200);const sp=cut.lastIndexOf(' ');if(sp>50)cut=cut.slice(0,sp);if(cur){segs.push(cur);cur=''}segs.push(cut);s=s.slice(cut.length)}
+      if(blen(cur+s)>450){segs.push(cur);cur=s}else cur+=s}
+    if(cur.trim())segs.push(cur);out.push(segs.map(x=>x.trim()).filter(Boolean))}return out}
+const decode=s=>new DOMParser().parseFromString(s,'text/html').documentElement.textContent;
+function used(n){const d=today(),u=store.get('used',{d,n:0});if(u.d!==d){u.d=d;u.n=0}u.n+=n;store.set('used',u);renderUsed()}
+function renderUsed(){const u=store.get('used',{d:today(),n:0});$('usedV').textContent=T('usedV',{n:(u.d===today()?u.n:0).toLocaleString()})}
+const mmCode=c=>c==='auto'?'autodetect':c;
+async function mm(q,from,to,signal){const u=`https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=${encodeURIComponent(mmCode(from)+'|'+mmCode(to))}`+(cfg.email?`&de=${encodeURIComponent(cfg.email)}`:'');
+  const r=await fetch(u,{signal}),j=await r.json(),txt=j&&j.responseData&&j.responseData.translatedText||'';
+  if(String(j.responseStatus)==='429'||/MYMEMORY WARNING/i.test(txt))throw{code:'quota'};
+  if(String(j.responseStatus)!=='200'){const d=String(j.responseDetails||'');throw{code:/INVALID|NOT SUPPORTED|LANGUAGE/i.test(d)?'lang':'other',msg:d||('HTTP '+r.status)}}
+  used(q.length);return decode(txt)}
+async function translateText(text,from,to,signal){if(from!=='auto'&&from===to)return text;
+  const paras=chunks(text),out=[];
+  for(const segs of paras){const t=[];for(const s of segs){try{t.push(await mm(s,from,to,signal))}catch(e){
+        if(e&&e.code==='lang'&&from==='auto'){from=st.src;t.push(await mm(s,from,to,signal))}else throw e}}out.push(t.join(' '))}
+  return out.join('\n\n')}
+function trErr(e){return e&&e.code==='quota'?T('trQuota'):e&&e.code==='lang'?T('trLang'):!navigator.onLine?T('noNet'):T('trFail',{e:(e&&(e.msg||e.message))||'?'})}
+
+/* ---------- onglet Dictée ---------- */
+const ta=$('ta');setupTa(ta,'draft',$('cnt'));
+const sDict={id:'dict',btn:$('mic'),get lang(){return st.src},partial:t=>$('part').textContent=t,final:t=>{$('part').textContent='';insert(ta,t,st.src,true)}};
+$('mic').onclick=()=>micToggle(sDict);
+$('undo').onclick=()=>{if(!ta._u.length)return toast(T('noUndo'));ta.value=ta._u.pop();ta._save()};
+$('clear').onclick=()=>{if(!ta.value)return;setText(ta,'');toast(T('cleared'))};
+$('copy').onclick=()=>copy(ta.value);
+$('share').hidden=!navigator.share;$('share').onclick=()=>{if(!ta.value.trim())return toast(T('nothing'));navigator.share({title:'Nova',text:ta.value}).catch(()=>{})};
+$('dl').onclick=()=>ta.value?save(`nova-${today()}.txt`,ta.value):toast(T('nothing'));
+$('aSpeak').onclick=()=>speak(ta.value.trim(),st.src);
+$('aClean').onclick=()=>{if(!ta.value.trim())return toast(T('needText'));setText(ta,clean(ta.value,st.src));toast(T('cleaned'))};
+$('toTr').onclick=()=>{const t=ta.value.trim();if(!t)return toast(T('needText'));setText(trIn,t);if(st.trSrc==='auto')setSt('trSrc',st.src);renderLangs();location.hash='traduction'};
+$('saveN').onclick=()=>addNote(ta.value);
+
+/* ---------- onglet Traduction ---------- */
+const trIn=$('trIn');setupTa(trIn,'trIn',$('trCnt'));
+const sTr={id:'tr',btn:$('trMic'),get lang(){return st.trSrc==='auto'?st.src:st.trSrc},partial:t=>$('trPart').textContent=t,final:t=>{$('trPart').textContent='';insert(trIn,t,sTr.lang,false)}};
+$('trMic').onclick=()=>micToggle(sTr);
+$('trClear').onclick=()=>{if(trIn.value)setText(trIn,'')};
+let lastTr='',trCtrl=null;
+$('trSwap').onclick=()=>{const a=st.trSrc==='auto'?st.src:st.trSrc;setSt('trSrc',st.tgt);setSt('tgt',a);renderLangs();if(lastTr){setText(trIn,lastTr);$('trRes').hidden=true;lastTr=''}};
+async function translate(){const t=trIn.value.trim();if(!t)return toast(T('needText'));if(!navigator.onLine)return toast(T('noNet'));
+  if(trCtrl)trCtrl.abort();trCtrl=new AbortController();
+  $('trRes').hidden=false;$('trResT').textContent=T('translation',{l:lang(st.tgt).f});$('trOut').textContent=T('translating');lastTr='';$('trGo').disabled=true;
+  $('trRes').scrollIntoView({behavior:'smooth',block:'nearest'});
+  try{const v=await translateText(t,st.trSrc,st.tgt,trCtrl.signal);lastTr=v;$('trOut').textContent=v;
+    const h=store.get('trHist',[]);h.unshift({id:Date.now(),src:t.slice(0,4000),out:v.slice(0,4000),from:st.trSrc,to:st.tgt});store.set('trHist',h.slice(0,20));renderHist()}
+  catch(e){if(e&&e.name==='AbortError')return;$('trOut').textContent=trErr(e)}finally{$('trGo').disabled=false}}
+$('trGo').onclick=translate;
+$('trCopy').onclick=()=>copy(lastTr);$('trSpeak').onclick=()=>speak(lastTr,st.tgt);
+$('trSave').onclick=()=>lastTr?addNote(`${trIn.value.trim()}\n\n— ${lang(st.tgt).f} —\n${lastTr}`):toast(T('nothingSave'));
+$('trUse').onclick=()=>{if(!lastTr)return;setSt('trSrc',st.tgt);renderLangs();setText(trIn,lastTr);$('trRes').hidden=true;lastTr='';trIn.focus()};
+function renderHist(){const h=store.get('trHist',[]);$('trHistE').hidden=h.length>0;
+  $('trHist').innerHTML=h.map(x=>`<li><button class="t" data-h="${x.id}"><span>${esc(x.src.slice(0,80))}</span><small>${esc(lang(x.from).f)} → ${esc(lang(x.to).f)} · ${esc(x.out.slice(0,60))}</small></button><div class="acts"><button class="btn" data-hd="${x.id}">${esc(T('del'))}</button></div></li>`).join('')}
+$('trHist').onclick=e=>{const o=e.target.closest('[data-h]'),d=e.target.closest('[data-hd]'),h=store.get('trHist',[]);
+  if(o){const x=h.find(x=>x.id==o.dataset.h);if(x){setSt('trSrc',x.from);setSt('tgt',x.to);renderLangs();setText(trIn,x.src);lastTr=x.out;$('trOut').textContent=x.out;$('trResT').textContent=T('translation',{l:lang(x.to).f});$('trRes').hidden=false;window.scrollTo({top:0,behavior:'smooth'})}}
+  if(d){store.set('trHist',h.filter(x=>x.id!=d.dataset.hd));renderHist()}};
+
+/* ---------- onglet Conversation ---------- */
+let conv=store.get('conv',[]);
+function cvSess(side){const s={id:'cv'+side,side,btn:$('cv'+side+'T'),buf:'',get lang(){return st['cv'+side]},
+  on:()=>{s.buf='';renderConv()},partial:t=>{const l=$('cvLive');if(l)l.textContent=(s.buf+' '+t).trim()||'…'},final:t=>{s.buf=(s.buf+' '+t).trim();const l=$('cvLive');if(l)l.textContent=s.buf},
+  end:()=>{const txt=s.buf.trim();s.buf='';renderConv();if(txt)cvAdd(side,txt)}};return s}
+const sA=cvSess('A'),sB=cvSess('B');
+$('cvAT').onclick=()=>micToggle(sA);$('cvBT').onclick=()=>micToggle(sB);
+async function cvAdd(side,text){const from=st['cv'+side],to=st['cv'+(side==='A'?'B':'A')],m={id:Date.now(),side,text:fixText(text,from),tr:'',from,to};conv.push(m);store.set('conv',conv.slice(-200));renderConv();
+  try{m.tr=await translateText(m.text,from,to);store.set('conv',conv.slice(-200));renderConv();if(cfg.autoRead)speak(m.tr,to)}
+  catch(e){m.tr='⚠ '+trErr(e);m.err=1;renderConv()}}
+function renderConv(){const live=listening&&sess&&sess.id.startsWith('cv')?sess.side:null;$('cvE').hidden=conv.length>0||!!live;
+  const html=conv.map(m=>`<div class="msg ${m.side}" dir="auto"><div class="who"><span>${esc(lang(m.from).f)} → ${esc(lang(m.to).f)}</span>${SYN&&m.tr&&!m.err?`<button data-sp="${m.id}">${esc(T('listen'))}</button>`:''}</div><div class="tr">${esc(m.tr||T('translating'))}</div><div class="o">${esc(m.text)}</div></div>`).join('')
+    +(live?`<div class="msg ${live} live" id="cvLive">…</div>`:'');
+  [...$('cv').querySelectorAll('.msg')].forEach(n=>n.remove());$('cv').insertAdjacentHTML('beforeend',html);$('cv').scrollTop=$('cv').scrollHeight;
+  for(const s of['A','B'])$('cv'+s+'TN').textContent=listening&&sess&&sess.id==='cv'+s?T('talking'):lang(st['cv'+s]).f}
+$('cv').onclick=e=>{const b=e.target.closest('[data-sp]');if(!b)return;const m=conv.find(x=>x.id==b.dataset.sp);if(m)speak(m.tr,m.to)};
+$('cvClear').onclick=()=>{conv=[];store.set('conv',conv);renderConv()};
+$('cvCopy').onclick=()=>copy(conv.map(m=>`[${lang(m.from).f}] ${m.text}\n[${lang(m.to).f}] ${m.tr}`).join('\n\n'));
+$('cvRead').onchange=e=>{cfg.autoRead=e.target.checked;saveCfg()};
+
+/* ---------- onglet Notes ---------- */
+function addNote(t){t=(t||'').trim();if(!t)return toast(T('nothingSave'));const n=store.get('notes',[]);n.unshift({id:Date.now(),text:t});store.set('notes',n.slice(0,300));renderNotes();toast(T('noteSaved'))}
+function renderNotes(){const q=$('nQ').value.trim().toLowerCase(),n=store.get('notes',[]).filter(x=>!q||x.text.toLowerCase().includes(q));$('nE').hidden=n.length>0;
+  $('nList').innerHTML=n.map(x=>`<li><button class="t" data-o="${x.id}"><span>${esc(x.text.slice(0,100))}</span><small>${esc(new Date(x.id).toLocaleString(cfg.ui,{dateStyle:'medium',timeStyle:'short'}))}</small></button><div class="acts"><button class="btn" data-c="${x.id}">${esc(T('copyBtn'))}</button><button class="btn" data-t="${x.id}">${esc(T('translateIt'))}</button><button class="btn" data-d="${x.id}">${esc(T('del'))}</button></div></li>`).join('')}
+$('nQ').oninput=renderNotes;
+$('nList').onclick=e=>{const n=store.get('notes',[]),g=a=>{const b=e.target.closest(`[data-${a}]`);return b&&n.find(x=>x.id==b.dataset[a])};
+  let x;if(x=g('o')){setText(ta,x.text);location.hash='dictee'}else if(x=g('c'))copy(x.text);else if(x=g('t')){setText(trIn,x.text);location.hash='traduction'}
+  else if(x=g('d')){store.set('notes',n.filter(y=>y.id!==x.id));renderNotes()}};
+$('nExport').onclick=()=>{const n=store.get('notes',[]);if(!n.length)return toast(T('nothing'));save(`nova-notes-${today()}.txt`,n.map(x=>`${new Date(x.id).toLocaleString()}\n${x.text}`).join('\n\n———\n\n'))};
+
+/* ---------- Réglages ---------- */
+['cmd','cap','time'].forEach(k=>{const el=$('o'+k[0].toUpperCase()+k.slice(1));el.checked=cfg[k];el.onchange=()=>{cfg[k]=el.checked;saveCfg()}});
+const FS={s:['16px','28px'],m:['18px','32px'],l:['21px','36px']};
+document.querySelectorAll('#fsSeg button').forEach(b=>b.onclick=()=>{cfg.fs=b.dataset.f;saveCfg();renderSegs()});
+document.querySelectorAll('#uiSeg button').forEach(b=>b.onclick=()=>{cfg.ui=b.dataset.u;saveCfg();applyI18n()});
+$('rate').value=cfg.rate;$('rate').oninput=e=>{cfg.rate=+e.target.value;saveCfg();renderSegs()};
+$('voTest').onclick=()=>speak(T('ttsSample'));
+$('mail').value=cfg.email;$('mail').onchange=e=>{const v=e.target.value.trim();cfg.email=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)?v:'';e.target.value=cfg.email;saveCfg()};
+function renderSegs(){document.querySelectorAll('#fsSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===cfg.fs));
+  document.querySelectorAll('#uiSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===cfg.ui));
+  const[f,l]=FS[cfg.fs]||FS.m;document.documentElement.style.setProperty('--fs',f);document.documentElement.style.setProperty('--lh',l);
+  $('rateV').textContent='×'+(+cfg.rate).toFixed(1);$('cvRead').checked=cfg.autoRead}
+function pill(id,cls,txt){const p=$(id);p.className='pill '+cls;p.textContent=txt}
+function renderPerms(){pill('pMic',micState==='denied'?'no':micState==='granted'?'ok':'wait',micState==='denied'?T('denied'):micState==='granted'?T('granted'):T('ask'));
+  pill('pSR',SR?'ok':'no',SR?T('ok'):T('unavail'));pill('pTTS',SYN?'ok':'no',SYN?T('ok'):T('unavail'));
+  pill('pNet',navigator.onLine?'ok':'no',navigator.onLine?T('online'):T('offline'));$('offline').hidden=navigator.onLine;
+  $('pMicT').disabled=!SR;$('aSpeak').hidden=$('trSpeak').hidden=$('voTest').disabled=!SYN}
+if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'microphone'}).then(p=>{const f=()=>{micState=p.state==='granted'?'granted':p.state==='denied'?'denied':'?';renderPerms()};f();p.onchange=f}).catch(()=>{});
+addEventListener('online',renderPerms);addEventListener('offline',renderPerms);
+const sTest={id:'test',btn:$('pMicT'),heard:'',get lang(){return st.src},on:()=>{sTest.heard='';$('pTest').textContent=T('micTest');setTimeout(()=>{if(sess&&sess.id==='test')micStop()},5000)},
+  partial:t=>{if(t)$('pTest').textContent=t},final:t=>{sTest.heard+=' '+t},end:()=>{$('pTest').textContent=sTest.heard.trim()?T('micHeard',{t:sTest.heard.trim()}):T('micNone')}};
+$('pMicT').onclick=()=>micToggle(sTest);
+function renderData(){$('dStat').textContent=T('dStat',{n:store.get('notes',[]).length,h:store.get('trHist',[]).length,m:conv.length})}
+$('dExp').onclick=()=>{const o={};for(const k of store.keys())o[k.slice(5)]=store.get(k.slice(5),null);save(`nova-donnees-${today()}.json`,JSON.stringify(o,null,2),'application/json')};
+let delArm=0;
+$('dDel').onclick=()=>{const b=$('dDel');if(!delArm){b.classList.add('arm');b.textContent=T('confirmDel');delArm=setTimeout(()=>{delArm=0;b.classList.remove('arm');applyI18n()},4000);return}
+  clearTimeout(delArm);delArm=0;b.classList.remove('arm');for(const k of store.keys())try{localStorage.removeItem(k)}catch(e){}
+  ta.value='';trIn.value='';conv=[];ta._save();trIn._save();Object.assign(cfg,DEF);applyI18n();toast(T('allDeleted'))};
+
+/* ---------- installation (PWA) ---------- */
+let deferred=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+function renderInst(){$('instOk').hidden=!standalone();$('instB').hidden=standalone()||!deferred}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;renderInst()});
+addEventListener('appinstalled',()=>{deferred=null;renderInst();toast(T('installed'))});
+$('instB').onclick=async()=>{if(!deferred)return;deferred.prompt();try{await deferred.userChoice}catch(_){}deferred=null;renderInst()};
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- sélecteur de langue ---------- */
+let pickFor='src';const PICK={src:'langSpoken',trSrc:'langFrom',tgt:'langTo',cvA:'langA',cvB:'langB'};
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+function renderPick(){const q=norm($('pQ').value.trim()),cur=st[pickFor];
+  const rows=(pickFor==='trSrc'?[lang('auto')]:[]).concat(LANGS).filter(l=>!q||norm(l.f+' '+l.n+' '+l.c).includes(q));
+  $('pL').innerHTML=rows.map(l=>`<button role="option" data-c="${l.c}" aria-selected="${l.c===cur}"><span>${esc(l.f)}</span><span>${esc(l.n)}</span></button>`).join('')||`<p class="empty">${esc(T('noLang'))}</p>`}
+function openPick(w){pickFor=w;$('pT').textContent=T(PICK[w]);$('pQ').value='';renderPick();$('ov').hidden=false;setTimeout(()=>$('pQ').focus(),50)}
+[['srcB','src'],['trSrcB','trSrc'],['tgtB','tgt'],['cvAB','cvA'],['cvBB','cvB']].forEach(([b,w])=>$(b).onclick=()=>openPick(w));
+$('pX').onclick=()=>$('ov').hidden=true;$('ov').onclick=e=>{if(e.target.id==='ov')$('ov').hidden=true};$('pQ').oninput=renderPick;
+$('pL').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('ov').hidden=true;if(listening)micStop();setSt(pickFor,b.dataset.c);renderLangs()};
+function renderLangs(){$('srcN').textContent=lang(st.src).f;$('trSrcN').textContent=lang(st.trSrc).f;$('tgtN').textContent=lang(st.tgt).f;
+  $('cvAN').textContent=lang(st.cvA).f;$('cvBN').textContent=lang(st.cvB).f;renderConv()}
+
+/* ---------- onglets ---------- */
+const VIEWS=['dictee','traduction','conversation','notes','reglages'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'dictee';if(listening)micStop();
+  VIEWS.forEach(x=>{$('v-'+x).hidden=x!==v});document.querySelectorAll('#tabs a').forEach(a=>{if(a.dataset.v===v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  if(v==='notes')renderNotes();if(v==='reglages'){renderData();renderUsed()}window.scrollTo(0,0)}
+addEventListener('hashchange',route);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('ov').hidden=true;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='m'){e.preventDefault();micToggle(location.hash==='#traduction'?sTr:sDict)}
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&location.hash==='#traduction'){e.preventDefault();translate()}});
+function renderAll(){renderLangs();renderSegs();renderPerms();renderHist();renderNotes();renderData();renderUsed();renderInst();count(ta,$('cnt'));count(trIn,$('trCnt'))}
+applyI18n();route();
+}
+</script>
+</body>
+</html>
